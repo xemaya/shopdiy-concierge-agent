@@ -1,0 +1,2 @@
+# a2h base image already provides fastapi / uvicorn / httpx / a2h-agent.
+# Empty — kept for the build-spec auto-detector.

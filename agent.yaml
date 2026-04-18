@@ -1,0 +1,46 @@
+apiVersion: a2h/v2
+kind: Agent
+
+metadata:
+  name: shopdiy_concierge
+  version: 0.1.0
+  displayName: ShopDIY Concierge
+  description: 总管助理 — 用自然语言描述需要做的事，自动接通到合适的店铺。
+
+runtime:
+  type: sandbox
+  port: 8080
+  entrypoint:
+    - uvicorn
+    - server:app
+    - --host
+    - 0.0.0.0
+    - --port
+    - "8080"
+  concurrency: 10              # almost no per-request work in this agent — async I/O all the way
+
+pool:
+  initial_workers: 1
+  max_workers: 3               # one shop, all traffic routed via concierge — modest scale fine
+  min_workers: 1               # keep 1 warm so the first turn isn't cold
+
+resources:
+  cpu: 1
+  memory: 512                  # no LLM in-process; just an HTTP proxy
+
+# Concierge agent doesn't call any platform tools directly — the routing
+# happens server-side in findu-concierge. Empty list is intentional.
+tools: []
+
+env:
+  - name: A2H_TOKEN
+    required: true             # platform-injected; not used here, but base image expects it
+  - name: CONCIERGE_BASE_URL
+    required: true             # e.g. http://findu-concierge.findu.internal:8820/findu-concierge
+  - name: A2H_LLM_TOKEN
+    required: false
+
+egress:
+  - findu-concierge.findu.internal      # internal SD record once we wire ECS service discovery
+  - api-staging.a2hmarket.ai            # fallback for non-SD environments
+  - api.a2hmarket.ai
